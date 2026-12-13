@@ -158,6 +158,70 @@ names(merged_n_tables) <- c('CellCode', 'Merged_dataset', 'GBIF_dataset')
 #in how many grid cells from gbif dataset the number of years covered increased
 merged_n_tables |> filter(GBIF_dataset < Merged_dataset) |> tally()
 
+# ============================================================
+#create map with grid cells with new data
+# ============================================================
+
+new_gbif <- read.csv('newData/GBIF_Cube_10Dec2026_0013200-261203113834103.csv', sep='\t')
+
+# Definir o CRS da projeção Equal Earth (WGS 84 / Equal Earth Greenwich)
+equal_earth_crs <- "+proj=eqearth +lon_0=0 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs"
+
+target_grid <- st_read('../web-cubit/preset_grids/Grid_ETRS89-LAEA_10K.shp')
+
+grid_ee  <- st_transform(target_grid, crs = equal_earth_crs)
+
+grid_ee_crop <- st_crop(x=grid_ee, y=bbox_ee)
+
+ggplot() +
+  # Camada de fundo: Países do Mundo
+  geom_sf(data = world_eqearth, fill = "grey90",
+          color = "grey50",
+          linewidth = 0.3) + 
+  
+  # Camada superior: Grelha EEA 10km (linhas muito finas e semi-transparentes)
+  #geom_sf(data = grid_ee_crop, fill = NA, color = "grey", alpha = 0.3, size = 0.05) +
+  
+  geom_sf(data=grid_ee_crop[which(grid_ee_crop$CellCode %in% new_gbif$eeacellcode),], fill="red", color="grey", alpha = 0.3, size = 0.05) +
+  
+  # Recortar a vista da janela para a extensão da Europa
+  coord_sf(
+    xlim = proj_xlim, 
+    ylim = proj_ylim,
+    expand = FALSE
+  ) +
+  
+  # Estilização do Mapa
+  theme_minimal() +
+  labs(
+    title = "Grelha EEA 10km sobre Projeção Equal Earth",
+    subtitle = "Dados integrados via rnaturalearth e limites regionais europeus",
+    caption = "Projeção de Destino: Equal Earth (EPSG:8857 / Custom)"
+  ) +
+  
+  # Water
+  theme(panel.background = element_rect(fill = "lightblue",  linetype = 0) )
+
+theme(
+  panel.background = element_rect(fill = "#e0f2f1", color = NA),
+  panel.grid.major = element_line(color = "#b2dfdb", size = 0.2)
+)
+
+
+# ============================================================
+#create richness map with grid cells with new data
+# ============================================================
+
+
+gbif_cube_processed <- process_cube(new_gbif)
+diagnose_cube(gbif_cube_processed)
+
+# 2. Calculate a map of observed richness
+#in this case, the richness is 1 because there is only 1 species
+
+richness_map_gbif <- obs_richness_map(gbif_cube_processed, ne_scale='medium', , country='Ukraine')
+plot(richness_map_gbif)
+
 
 
 
